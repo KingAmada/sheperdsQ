@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Shepherd's Queue | Live</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* --- 1. Base & Typography --- */
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: #F8FAFC;
+            color: #1e293b;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* --- 2. Animated Background --- */
+        .animated-bg {
+            background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+            background-size: 400% 400%;
+            animation: gradient 15s ease infinite;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1;
+            opacity: 0.15;
+        }
+        @keyframes gradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* --- 3. Glassmorphism & UI Components --- */
+        .glass-surface {
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .card-hover {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .card-hover:active { transform: scale(0.98); }
+
+        /* --- 4. Inputs & Forms --- */
+        .modern-input {
+            background: #f1f5f9;
+            border: 2px solid transparent;
+            transition: all 0.2s ease;
+        }
+        .modern-input:focus {
+            background: #fff;
+            border-color: #6366f1;
+            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+            outline: none;
+        }
+
+        /* --- 5. Scrollbar --- */
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        .custom-scroll::-webkit-scrollbar { width: 5px; }
+        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+
+        /* --- 6. Utilities --- */
+        .h-dvh { height: 100dvh; } /* Dynamic viewport height fix */
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+        
+        /* Chat Bubbles */
+        .chat-me { background: linear-gradient(135deg, #6366f1, #4f46e5); color: white; border-radius: 20px 20px 4px 20px; box-shadow: 0 2px 5px rgba(99,102,241,0.2); }
+        .chat-them { background: white; color: #334155; border-radius: 20px 20px 20px 4px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+
+        /* Mobile Dashboard Transition */
+        .mobile-panel { transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .slide-out-left { transform: translateX(-100%); }
+        .slide-in-right { transform: translateX(0); }
+        .hidden-mobile { transform: translateX(100%); position: absolute; inset: 0; }
+        
+        /* Desktop override for panel */
+        @media (min-width: 768px) {
+            .hidden-mobile { transform: none; position: relative; inset: auto; }
+            .slide-out-left { transform: none; }
+        }
+    </style>
+</head>
+<body class="h-dvh w-full overflow-hidden flex flex-col text-sm md:text-base">
+
+    <div class="animated-bg"></div>
+
+    <!-- HEADER -->
+    <header class="glass-surface h-16 z-50 flex items-center justify-between px-4 shrink-0 relative">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/30 animate-pulse-slow">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
+            </div>
+            <span class="font-extrabold text-lg tracking-tight text-slate-800">Shepherd</span>
+        </div>
+
+        <!-- Mode Switcher -->
+        <div class="bg-slate-100 p-1 rounded-xl flex gap-1">
+            <button onclick="switchView('kiosk')" id="nav-kiosk" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm bg-white text-indigo-600">
+                Visitor
+            </button>
+            <button onclick="switchView('dashboard')" id="nav-dashboard" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-600">
+                Pastor
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 relative h-full overflow-hidden">
+        
+        <!-- === VIEW 1: VISITOR KIOSK === -->
+        <section id="view-visitor" class="absolute inset-0 z-10 overflow-y-auto overflow-x-hidden pb-safe">
+            <div class="min-h-full flex flex-col items-center justify-center p-4">
+                
+                <!-- A. Check In Form -->
+                <div id="form-container" class="glass-surface w-full max-w-md p-6 rounded-3xl shadow-2xl animate-fade-in-up my-auto">
+                    <div class="text-center mb-6">
+                        <h1 class="text-2xl font-bold text-slate-800">Welcome Home</h1>
+                        <p class="text-slate-500 text-sm mt-1">We're glad you're here. Sign in below.</p>
+                    </div>
+
+                    <form onsubmit="handleCheckIn(event)" class="space-y-4">
+                        <div class="space-y-3">
+                            <input type="text" id="v-name" required placeholder="Your Full Name" class="modern-input w-full px-4 py-3.5 rounded-2xl text-slate-800 font-medium placeholder:text-slate-400">
+                            <input type="tel" id="v-phone" required maxlength="11" placeholder="Phone Number (080...)" 
+                                   oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 11)"
+                                   class="modern-input w-full px-4 py-3.5 rounded-2xl text-slate-800 font-medium placeholder:text-slate-400 font-mono tracking-wide">
+                        </div>
+
+                        <!-- Membership Toggle -->
+                        <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-2xl">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="membership" value="member" class="peer sr-only" checked>
+                                <div class="py-2.5 text-center text-xs font-bold text-slate-500 rounded-xl peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm transition-all">
+                                    Member
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="membership" value="guest" class="peer sr-only">
+                                <div class="py-2.5 text-center text-xs font-bold text-slate-500 rounded-xl peer-checked:bg-white peer-checked:text-amber-600 peer-checked:shadow-sm transition-all">
+                                    Guest
+                                </div>
+                            </label>
+                        </div>
+
+                        <!-- Reasons Grid -->
+                        <div class="space-y-2 pt-2">
+                            <p class="text-xs font-bold text-slate-400 uppercase tracking-wider pl-2">How can we help?</p>
+                            <div class="grid grid-cols-1 gap-2 max-h-[35vh] overflow-y-auto custom-scroll pr-1">
+                                <!-- Critical -->
+                                <label class="group relative flex items-center gap-3 p-3 rounded-2xl border-2 border-transparent bg-white hover:border-red-100 cursor-pointer transition-all shadow-sm card-hover">
+                                    <input type="radio" name="reason" value="critical" required class="peer sr-only">
+                                    <div class="w-10 h-10 rounded-full bg-red-50 text-red-500 flex items-center justify-center peer-checked:bg-red-500 peer-checked:text-white transition-colors">
+                                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                                    </div>
+                                    <div class="flex-1">
+                                        <div class="font-bold text-slate-800">Emergency</div>
+                                        <div class="text-xs text-slate-500">Hospital, Crisis</div>
+                                    </div>
+                                    <div class="absolute inset-0 border-2 border-red-500 rounded-2xl opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity"></div>
+                                </label>
+
+                                <!-- Prayer -->
+                                <label class="group relative flex items-center gap-3 p-3 rounded-2xl border-2 border-transparent bg-white hover:border-indigo-100 cursor-pointer transition-all shadow-sm card-hover">
+                                    <input type="radio" name="reason" value="prayer" class="peer sr-only">
+                                    <div class="w-10 h-10 rounded-full bg-indigo-50 text-indigo-500 flex items-center justify-center peer-checked:bg-indigo-500 peer-checked:text-white transition-colors">
+                                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+                                    </div>
+                                    <div class="flex-1">
+                                        <div class="font-bold text-slate-800">Prayer Request</div>
+                                        <div class="text-xs text-slate-500">Healing, Needs</div>
+                                    </div>
+                                    <div class="absolute inset-0 border-2 border-indigo-500 rounded-2xl opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity"></div>
+                                </label>
+                                
+                                <!-- Counseling -->
+                                <label class="group relative flex items-center gap-3 p-3 rounded-2xl border-2 border-transparent bg-white hover:border-blue-100 cursor-pointer transition-all shadow-sm card-hover">
+                                    <input type="radio" name="reason" value="counseling" class="peer sr-only">
+                                    <div class="w-10 h-10 rounded-full bg-blue-50 text-blue-500 flex items-center justify-center peer-checked:bg-blue-500 peer-checked:text-white transition-colors">
+                                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                                    </div>
+                                    <div class="flex-1">
+                                        <div class="font-bold text-slate-800">Counseling</div>
+                                        <div class="text-xs text-slate-500">Spiritual Guidance</div>
+                                    </div>
+                                    <div class="absolute inset-0 border-2 border-blue-500 rounded-2xl opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity"></div>
+                                </label>
+
+                                <!-- Admin -->
+                                <label class="group relative flex items-center gap-3 p-3 rounded-2xl border-2 border-transparent bg-white hover:border-slate-100 cursor-pointer transition-all shadow-sm card-hover">
+                                    <input type="radio" name="reason" value="admin" class="peer sr-only">
+                                    <div class="w-10 h-10 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center peer-checked:bg-slate-500 peer-checked:text-white transition-colors">
+                                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                    </div>
+                                    <div class="flex-1">
+                                        <div class="font-bold text-slate-800">Admin / General</div>
+                                        <div class="text-xs text-slate-500">Weddings, Signatures</div>
+                                    </div>
+                                    <div class="absolute inset-0 border-2 border-slate-500 rounded-2xl opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity"></div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full bg-slate-900 text-white font-bold py-4 rounded-2xl shadow-xl shadow-slate-900/20 active:scale-95 transition-transform hover:bg-slate-800">
+                            Join Queue
+                        </button>
+                    </form>
+                </div>
+
+                <!-- B. Waiting Room -->
+                <div id="waiting-room" class="hidden w-full max-w-4xl h-[85vh] flex flex-col md:flex-row gap-4">
+                    
+                    <!-- Ticket Card -->
+                    <div class="glass-surface p-6 rounded-3xl md:w-80 flex flex-col justify-between shrink-0 shadow-lg text-center md:text-left animate-fade-in-up">
+                        <div>
+                            <div class="inline-flex items-center gap-2 px-3 py-1 bg-green-100 text-green-700 rounded-full text-[10px] font-bold uppercase tracking-wider mb-4">
+                                <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                                Live Queue
+                            </div>
+                            <h2 class="text-5xl font-extrabold text-slate-800 tracking-tight mb-1" id="wait-ticket">#000</h2>
+                            <p class="text-slate-400 text-sm font-medium">Your Ticket ID</p>
+                        </div>
+                        
+                        <div class="py-8">
+                            <p class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">People Ahead</p>
+                            <div class="text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-500 to-purple-600" id="wait-position">-</div>
+                        </div>
+
+                        <button onclick="leaveQueue()" class="w-full py-3 bg-white/50 border border-slate-200 text-red-500 rounded-xl text-sm font-bold hover:bg-red-50 transition-colors">
+                            Leave Queue
+                        </button>
+                    </div>
+
+                    <!-- Chat Interface -->
+                    <div class="flex-1 glass-surface rounded-3xl flex flex-col overflow-hidden shadow-lg animate-fade-in-up" style="animation-delay: 0.1s;">
+                        <!-- Chat Header -->
+                        <div class="h-14 border-b border-slate-100 flex items-center px-4 bg-white/60 backdrop-blur-md shrink-0 justify-between">
+                            <div class="flex items-center gap-3">
+                                <div class="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-xs font-bold text-slate-500">AP</div>
+                                <div>
+                                    <div class="font-bold text-sm text-slate-800">Assistant Pastor</div>
+                                    <div class="text-[10px] text-green-600 font-bold flex items-center gap-1">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-green-500"></span> Online
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Chat Messages -->
+                        <div id="user-chat-log" class="flex-1 p-4 overflow-y-auto space-y-3 custom-scroll bg-slate-50/50">
+                            <!-- Injected JS -->
+                        </div>
+
+                        <!-- Chat Input -->
+                        <form onsubmit="sendUserMessage(event)" class="p-3 bg-white border-t border-slate-100 flex gap-2 shrink-0">
+                            <input id="user-msg-input" type="text" placeholder="Message pastor..." class="flex-1 bg-slate-100 rounded-full px-4 py-2.5 text-sm font-medium focus:bg-white focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all">
+                            <button type="submit" class="w-10 h-10 rounded-full bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/30 active:scale-90 transition-transform">
+                                <svg class="w-5 h-5 ml-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- === VIEW 2: PASTOR DASHBOARD === -->
+        <section id="view-dashboard" class="absolute inset-0 hidden z-20 overflow-hidden flex flex-col md:flex-row bg-[#F8FAFC]">
+            
+            <!-- Mobile List Container (Will slide out on mobile when detail is active) -->
+            <div id="dash-list-panel" class="w-full md:w-96 flex flex-col h-full bg-white border-r border-slate-200 mobile-panel absolute md:relative z-10">
+                
+                <!-- Filter Header -->
+                <div class="p-4 border-b border-slate-100 bg-white/95 backdrop-blur z-10">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-extrabold text-slate-800">Queue</h2>
+                        <span class="bg-slate-100 text-slate-600 text-xs font-bold px-2.5 py-1 rounded-full" id="dash-count">0</span>
+                    </div>
+                    
+                    <!-- Categories Tabs -->
+                    <div class="flex gap-2 overflow-x-auto hide-scroll pb-1">
+                        <button onclick="filterQueue('all')" id="filter-all" class="shrink-0 px-4 py-1.5 rounded-full text-xs font-bold transition-all bg-slate-900 text-white">All</button>
+                        <button onclick="filterQueue('critical')" id="filter-critical" class="shrink-0 px-4 py-1.5 rounded-full text-xs font-bold transition-all bg-slate-100 text-slate-500 hover:bg-red-50 hover:text-red-600">🚨 Emergency</button>
+                        <button onclick="filterQueue('prayer')" id="filter-prayer" class="shrink-0 px-4 py-1.5 rounded-full text-xs font-bold transition-all bg-slate-100 text-slate-500 hover:bg-indigo-50 hover:text-indigo-600">🙏 Prayer</button>
+                        <button onclick="filterQueue('other')" id="filter-other" class="shrink-0 px-4 py-1.5 rounded-full text-xs font-bold transition-all bg-slate-100 text-slate-500">Other</button>
+                    </div>
+                </div>
+
+                <!-- Queue List -->
+                <div id="queue-list-container" class="flex-1 overflow-y-auto p-2 space-y-2 custom-scroll bg-slate-50">
+                    <!-- Items -->
+                </div>
+            </div>
+
+            <!-- Detail Panel (Slides in on mobile) -->
+            <div id="dash-detail-panel" class="w-full md:flex-1 flex flex-col h-full bg-slate-50 mobile-panel hidden-mobile absolute md:relative z-20">
+                
+                <!-- Active Session Card -->
+                <div class="p-4 md:p-6 bg-white border-b border-slate-200 shadow-sm shrink-0">
+                    <div class="flex items-start gap-4">
+                        <button onclick="closeMobileDetail()" class="md:hidden p-2 -ml-2 text-slate-400">
+                            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
+                        </button>
+                        
+                        <div class="flex-1">
+                            <div class="flex justify-between items-start mb-2">
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <h2 class="text-xl font-bold text-slate-900" id="active-name">No Active Session</h2>
+                                        <span id="active-badge" class="hidden"></span>
+                                    </div>
+                                    <p class="text-sm text-slate-500 mt-1" id="active-reason">Room is empty</p>
+                                </div>
+                                <div class="text-right hidden md:block">
+                                    <div class="text-xs font-bold text-slate-400 uppercase">Ticket</div>
+                                    <div class="text-lg font-mono font-bold text-slate-700" id="active-ticket">--</div>
+                                </div>
+                            </div>
+
+                            <div class="flex gap-3 mt-4">
+                                <button onclick="callNext()" class="flex-1 bg-white border border-slate-300 text-slate-700 py-2.5 rounded-xl text-sm font-bold shadow-sm active:scale-95 transition-transform hover:bg-slate-50">
+                                    Call Next
+                                </button>
+                                <button onclick="finishSession()" class="flex-1 bg-green-500 text-white py-2.5 rounded-xl text-sm font-bold shadow-lg shadow-green-500/30 active:scale-95 transition-transform hover:bg-green-600">
+                                    Complete
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Admin Chat -->
+                <div class="flex-1 flex flex-col overflow-hidden bg-[#F1F5F9]">
+                    <div class="p-2 text-center text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-2">Live Chat</div>
+                    
+                    <div id="admin-chat-box" class="flex-1 p-4 overflow-y-auto space-y-2 custom-scroll">
+                        <div class="h-full flex flex-col items-center justify-center text-slate-300">
+                            <svg class="w-12 h-12 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+                            <p class="text-sm">Select a person to chat</p>
+                        </div>
+                    </div>
+
+                    <form onsubmit="sendAdminMessage(event)" class="p-3 bg-white border-t border-slate-200 flex gap-2 shrink-0">
+                        <input id="admin-msg-input" type="text" placeholder="Reply..." class="flex-1 bg-slate-100 rounded-full px-4 py-2.5 text-sm font-medium focus:bg-white focus:ring-2 focus:ring-indigo-500/20 outline-none">
+                        <button type="submit" class="bg-indigo-600 text-white px-5 py-2 rounded-full text-sm font-bold shadow-lg shadow-indigo-500/30">Send</button>
+                    </form>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // --- DATA STORE ---
+        let queue = JSON.parse(localStorage.getItem('queueV4')) || [];
+        let currentSession = JSON.parse(localStorage.getItem('sessionV4')) || null;
+        let ticketCount = parseInt(localStorage.getItem('ticketV4')) || 1;
+        let myId = localStorage.getItem('myIdV4') ? parseInt(localStorage.getItem('myIdV4')) : null;
+        let selectedChatId = null;
+        let currentFilter = 'all';
+
+        // Configuration
+        const REASON_CONFIG = {
+            'critical': { label: 'Emergency', badge: 'bg-red-100 text-red-600', priority: 0, icon: '🚨' },
+            'prayer': { label: 'Prayer', badge: 'bg-indigo-100 text-indigo-600', priority: 1, icon: '🙏' },
+            'counseling': { label: 'Counseling', badge: 'bg-blue-100 text-blue-600', priority: 2, icon: '💬' },
+            'admin': { label: 'Admin', badge: 'bg-slate-100 text-slate-500', priority: 3, icon: '📄' }
+        };
+
+        // --- CORE FUNCTIONS ---
+
+        function saveData() {
+            localStorage.setItem('queueV4', JSON.stringify(queue));
+            localStorage.setItem('sessionV4', JSON.stringify(currentSession));
+            localStorage.setItem('ticketV4', ticketCount);
+            renderAll();
+        }
+
+        function sortQueue() {
+            queue.sort((a, b) => {
+                const pA = REASON_CONFIG[a.reason]?.priority ?? 5;
+                const pB = REASON_CONFIG[b.reason]?.priority ?? 5;
+                if (pA !== pB) return pA - pB;
+                return a.joined - b.joined;
+            });
+        }
+
+        function handleCheckIn(e) {
+            e.preventDefault();
+            const name = document.getElementById('v-name').value;
+            const phone = document.getElementById('v-phone').value;
+            const memberType = document.querySelector('input[name="membership"]:checked').value;
+            const reason = document.querySelector('input[name="reason"]:checked').value;
+
+            if (phone.length !== 11 || isNaN(phone)) {
+                alert("Please enter a valid 11-digit phone number.");
+                return;
+            }
+
+            const newItem = {
+                id: ticketCount++,
+                name, phone, memberType, reason,
+                joined: Date.now(),
+                chats: []
+            };
+
+            queue.push(newItem);
+            sortQueue();
+            
+            myId = newItem.id;
+            localStorage.setItem('myIdV4', myId);
+            
+            saveData();
+            e.target.reset();
+        }
+
+        function leaveQueue() {
+            if(confirm("Are you sure you want to leave the queue?")) {
+                queue = queue.filter(q => q.id !== myId);
+                myId = null;
+                localStorage.removeItem('myIdV4');
+                saveData();
+            }
+        }
+
+        function callNext() {
+            if (queue.length === 0) return;
+            currentSession = queue.shift();
+            selectedChatId = currentSession.id;
+            saveData();
+            renderAll();
+        }
+
+        function finishSession() {
+            currentSession = null;
+            selectedChatId = null;
+            saveData();
+            // On mobile, slide back to list
+            closeMobileDetail();
+        }
+
+        // --- CHAT LOGIC ---
+
+        function addMessage(ticketId, sender, text) {
+            let ticket = null;
+            if (currentSession && currentSession.id === ticketId) ticket = currentSession;
+            else ticket = queue.find(q => q.id === ticketId);
+
+            if (ticket) {
+                if (!ticket.chats) ticket.chats = [];
+                ticket.chats.push({ sender, text, time: Date.now() });
+                saveData();
+            }
+        }
+
+        function sendUserMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById('user-msg-input');
+            const text = input.value.trim();
+            if (!text || !myId) return;
+            
+            addMessage(myId, 'user', text);
+            input.value = '';
+        }
+
+        function sendAdminMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById('admin-msg-input');
+            const text = input.value.trim();
+            if (!text || !selectedChatId) return;
+
+            addMessage(selectedChatId, 'admin', text);
+            input.value = '';
+        }
+
+        // --- MOBILE NAV LOGIC ---
+        
+        function openMobileDetail(id) {
+            selectedChatId = id;
+            
+            // UI Logic for Mobile
+            const listPanel = document.getElementById('dash-list-panel');
+            const detailPanel = document.getElementById('dash-detail-panel');
+            
+            // Only slide on small screens
+            if (window.innerWidth < 768) {
+                listPanel.classList.add('slide-out-left');
+                detailPanel.classList.remove('hidden-mobile');
+            }
+            
+            renderAdminView();
+        }
+
+        function closeMobileDetail() {
+            const listPanel = document.getElementById('dash-list-panel');
+            const detailPanel = document.getElementById('dash-detail-panel');
+            
+            listPanel.classList.remove('slide-out-left');
+            detailPanel.classList.add('hidden-mobile');
+            
+            // Deselect on mobile close implies going back to list
+            // But we keep selectedChatId in case they go back
+        }
+
+        function filterQueue(category) {
+            currentFilter = category;
+            
+            // Update buttons
+            ['all', 'critical', 'prayer', 'other'].forEach(c => {
+                const btn = document.getElementById(`filter-${c}`);
+                if (c === category) {
+                    btn.classList.add('bg-slate-900', 'text-white');
+                    btn.classList.remove('bg-slate-100', 'text-slate-500');
+                } else {
+                    btn.classList.remove('bg-slate-900', 'text-white');
+                    btn.classList.add('bg-slate-100', 'text-slate-500');
+                }
+            });
+            renderAdminView();
+        }
+
+        // --- RENDERERS ---
+
+        function renderUserView() {
+            const form = document.getElementById('form-container');
+            const room = document.getElementById('waiting-room');
+            
+            // Check if user is valid
+            const validUser = (myId && (queue.some(q => q.id === myId) || currentSession?.id === myId));
+
+            if (validUser) {
+                form.classList.add('hidden');
+                room.classList.remove('hidden');
+                
+                const inSession = currentSession?.id === myId;
+                const ticket = inSession ? currentSession : queue.find(q => q.id === myId);
+                
+                document.getElementById('wait-ticket').innerText = `#${String(myId).padStart(3,'0')}`;
+                
+                const posEl = document.getElementById('wait-position');
+                if (inSession) {
+                    posEl.innerText = "NOW";
+                    posEl.className = "text-5xl font-black text-green-500 animate-pulse";
+                } else {
+                    const pos = queue.indexOf(ticket) + 1;
+                    posEl.innerText = pos;
+                    posEl.className = "text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-500 to-purple-600";
+                }
+
+                // Chat
+                const chatBox = document.getElementById('user-chat-log');
+                const msgs = ticket.chats || [];
+                const html = msgs.map(m => `
+                    <div class="flex flex-col ${m.sender === 'user' ? 'items-end' : 'items-start'} mb-2">
+                        <div class="px-4 py-2 text-sm shadow-sm max-w-[85%] ${m.sender === 'user' ? 'chat-me' : 'chat-them'}">
+                            ${m.text}
+                        </div>
+                    </div>
+                `).join('');
+                
+                if (chatBox.innerHTML !== html) {
+                    chatBox.innerHTML = html;
+                    chatBox.scrollTop = chatBox.scrollHeight;
+                }
+
+            } else {
+                myId = null; 
+                localStorage.removeItem('myIdV4');
+                form.classList.remove('hidden');
+                room.classList.add('hidden');
+            }
+        }
+
+        function renderAdminView() {
+            // Update Badge Count
+            document.getElementById('dash-count').innerText = queue.length;
+
+            // Render List with Filter
+            const list = document.getElementById('queue-list-container');
+            const filteredQueue = queue.filter(item => {
+                if (currentFilter === 'all') return true;
+                if (currentFilter === 'other') return ['counseling', 'admin'].includes(item.reason);
+                return item.reason === currentFilter;
+            });
+
+            list.innerHTML = filteredQueue.map(item => {
+                const config = REASON_CONFIG[item.reason] || REASON_CONFIG['admin'];
+                const isSelected = selectedChatId === item.id;
+                
+                return `
+                <div onclick="openMobileDetail(${item.id})" 
+                     class="p-3 rounded-xl cursor-pointer transition-all border-l-4 bg-white shadow-sm mb-2 hover:shadow-md 
+                     ${isSelected ? 'border-indigo-500 ring-1 ring-indigo-500/20' : 'border-transparent'}">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <div class="flex items-center gap-1.5 mb-1">
+                                <span class="font-bold text-slate-800">${item.name}</span>
+                                <span class="text-[10px] font-mono text-slate-400">#${String(item.id).padStart(3,'0')}</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="px-2 py-0.5 ${config.badge} text-[10px] font-bold rounded-md uppercase tracking-wide">
+                                    ${config.icon} ${config.label}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="text-[10px] font-bold text-slate-400 bg-slate-50 px-2 py-1 rounded">
+                           ${Math.floor((Date.now() - item.joined)/60000)}m
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+
+            // Render Active Session
+            if (currentSession) {
+                const config = REASON_CONFIG[currentSession.reason];
+                document.getElementById('active-name').innerText = currentSession.name;
+                document.getElementById('active-ticket').innerText = `#${String(currentSession.id).padStart(3,'0')}`;
+                document.getElementById('active-reason').innerText = `${config.icon} ${config.label} • ${currentSession.phone}`;
+                
+                // Allow tapping active header to open chat on mobile
+                // Note: We use a hidden overlay or just rely on manual selection in real app, here we just assume flow works
+            } else {
+                document.getElementById('active-name').innerText = "No Active Session";
+                document.getElementById('active-ticket').innerText = "--";
+                document.getElementById('active-reason').innerText = "Queue is idle";
+            }
+
+            // Render Admin Chat
+            const chatBox = document.getElementById('admin-chat-box');
+            let ticket = null;
+            if (currentSession && currentSession.id === selectedChatId) ticket = currentSession;
+            else ticket = queue.find(q => q.id === selectedChatId);
+
+            if (ticket) {
+                const msgs = ticket.chats || [];
+                const html = msgs.map(m => `
+                    <div class="flex flex-col ${m.sender === 'admin' ? 'items-end' : 'items-start'} mb-2">
+                        <div class="px-4 py-2 text-sm shadow-sm max-w-[85%] ${m.sender === 'admin' ? 'chat-me' : 'chat-them'}">
+                            ${m.text}
+                        </div>
+                    </div>
+                `).join('');
+                
+                // Diff check to allow scrolling
+                if (chatBox.innerHTML.length !== html.length) {
+                    chatBox.innerHTML = html;
+                    chatBox.scrollTop = chatBox.scrollHeight;
+                }
+            } else {
+                chatBox.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-slate-300">
+                        <p class="text-sm">Select a person to chat</p>
+                    </div>`;
+            }
+        }
+
+        function renderAll() {
+            const isDash = !document.getElementById('view-dashboard').classList.contains('hidden');
+            if (isDash) renderAdminView();
+            renderUserView();
+        }
+
+        // --- GLOBAL LOOP ---
+        setInterval(() => {
+            const rQ = JSON.parse(localStorage.getItem('queueV4'));
+            const rS = JSON.parse(localStorage.getItem('sessionV4'));
+            
+            // Simple sync
+            if (JSON.stringify(rQ) !== JSON.stringify(queue) || JSON.stringify(rS) !== JSON.stringify(currentSession)) {
+                queue = rQ || [];
+                currentSession = rS;
+                renderAll();
+            }
+        }, 1000);
+
+        function switchView(view) {
+            const vVis = document.getElementById('view-visitor');
+            const vDash = document.getElementById('view-dashboard');
+            const nVis = document.getElementById('nav-kiosk');
+            const nDash = document.getElementById('nav-dashboard');
+
+            if (view === 'kiosk') {
+                vVis.classList.remove('hidden');
+                vDash.classList.add('hidden');
+                nVis.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm bg-white text-indigo-600";
+                nDash.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-600";
+            } else {
+                vVis.classList.add('hidden');
+                vDash.classList.remove('hidden');
+                nDash.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm bg-white text-indigo-600";
+                nVis.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-600";
+            }
+            renderAll();
+        }
+
+        // Start
+        switchView('kiosk');
+    </script>
+</body>
+</html>
